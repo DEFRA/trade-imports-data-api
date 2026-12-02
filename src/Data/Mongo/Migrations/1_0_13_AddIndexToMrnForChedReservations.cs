@@ -5,8 +5,7 @@ using Version = AdaskoTheBeAsT.MongoDbMigrations.Abstractions.Version;
 
 namespace Defra.TradeImportsDataApi.Data.Mongo.Migrations;
 
-public class AddIndexToMrnForChedReservations()
-    : BtmsMigration("Add Mrn index for reservations", new Version(1, 0, 13))
+public class AddIndexToMrnForChedReservations() : BtmsMigration("Add Mrn index for reservations", new Version(1, 0, 13))
 {
     public override async Task UpAsync(MigrationContext context)
     {
