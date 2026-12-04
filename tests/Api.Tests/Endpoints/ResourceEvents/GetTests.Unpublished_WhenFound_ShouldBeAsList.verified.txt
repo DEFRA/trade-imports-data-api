@@ -10,6 +10,7 @@
     operation: operation2,
     message: message2,
     published: null,
-    expiresAt: null
+    expiresAt: null,
+    tags: []
   }
 ]

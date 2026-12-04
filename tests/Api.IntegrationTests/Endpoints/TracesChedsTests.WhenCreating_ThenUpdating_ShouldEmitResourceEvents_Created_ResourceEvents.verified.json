@@ -10,6 +10,7 @@
     "operation": "Created",
     "message": "{Scrubbed}",
     "published": "DateTimeOffset_2",
-    "expiresAt": "DateTimeOffset_3"
+    "expiresAt": "DateTimeOffset_3",
+    "tags": []
   }
 ]
