@@ -48,8 +48,28 @@ public class ResourceEventRepository(IDbContext dbContext, IOptions<ResourceEven
         return entity;
     }
 
-    public async Task<List<ResourceEventEntity>> GetAll(string resourceId, CancellationToken cancellationToken) =>
-        await dbContext
-            .ResourceEvents.Where(x => x.ResourceId == resourceId)
+    /// <summary>
+    /// Returns all events for the resource ID, plus events for any composite
+    /// {chedId}_{mrn} resource IDs (CHED reservations) that relate to it.
+    ///
+    /// Avoids a collection scan:
+    /// - CHED: an anchored prefix match "^{chedId}_" is served by the ResourceId index
+    ///   as a range scan, and also picks up events for reservations since deleted.
+    /// - MRN: an "ends with" match cannot use an index, so the composite IDs are resolved
+    ///   from the ChedReservation collection via its Reservation.Mrn index.
+    /// </summary>
+    public async Task<List<ResourceEventEntity>> GetAll(string resourceId, CancellationToken cancellationToken)
+    {
+        var relatedIds = await dbContext
+            .ChedReservations.Where(x => x.Reservation.Mrn == resourceId)
+            .Select(x => x.Id)
             .ToListWithFallbackAsync(cancellationToken);
+
+        var resourceIds = relatedIds.Append(resourceId).Distinct().ToArray();
+        var compositePrefix = $"{resourceId}_";
+
+        return await dbContext
+            .ResourceEvents.Where(x => resourceIds.Contains(x.ResourceId) || x.ResourceId.StartsWith(compositePrefix))
+            .ToListWithFallbackAsync(cancellationToken);
+    }
 }
