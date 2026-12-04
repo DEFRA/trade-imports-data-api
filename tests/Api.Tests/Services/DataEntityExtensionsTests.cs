@@ -3,6 +3,7 @@ using Defra.TradeImportsDataApi.Data.Entities;
 using Defra.TradeImportsDataApi.Domain.CustomsDeclaration;
 using Defra.TradeImportsDataApi.Domain.Errors;
 using Defra.TradeImportsDataApi.Domain.Events;
+using Defra.TradeImportsDataApi.Domain.Gvms;
 using Defra.TradeImportsDataApi.Domain.Ipaffs;
 using Defra.TradeImportsDataApi.Domain.Iuu;
 using Defra.TradeImportsDataApi.Domain.Traces;
@@ -169,6 +170,13 @@ public class DataEntityExtensionsTests
                 Status = "status",
             },
         };
+        Assert.Throws<ArgumentException>(() => entity.ToResourceEvent("InvalidOperation"));
+    }
+
+    [Fact]
+    public void Gmr_ToResourceEvent_InvalidOperation_ThrowsArgumentException()
+    {
+        var entity = new GmrEntity { Id = "123", Gmr = new Gmr() };
         Assert.Throws<ArgumentException>(() => entity.ToResourceEvent("InvalidOperation"));
     }
 

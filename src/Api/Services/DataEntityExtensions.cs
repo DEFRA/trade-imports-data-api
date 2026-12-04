@@ -6,6 +6,7 @@ using Defra.TradeImportsDataApi.Data.Entities;
 using Defra.TradeImportsDataApi.Domain.CustomsDeclaration;
 using Defra.TradeImportsDataApi.Domain.Errors;
 using Defra.TradeImportsDataApi.Domain.Events;
+using Defra.TradeImportsDataApi.Domain.Gvms;
 using Defra.TradeImportsDataApi.Domain.Ipaffs;
 using Json.Patch;
 
@@ -153,6 +154,23 @@ public static class DataEntityExtensions
             Etag = entity.ETag,
             Resource = includeEntityAsResource ? entityEvent : null,
             ChangeSet = operation is ResourceEventOperations.Updated ? changeSet : [],
+            SubResourceType = null,
+        };
+    }
+
+    public static ResourceEvent<Gmr> ToResourceEvent(this GmrEntity entity, string operation)
+    {
+        if (operation is not ResourceEventOperations.Updated and not ResourceEventOperations.Created)
+            throw new ArgumentException(OperationMustBeUpdatedOrCreated, nameof(operation));
+
+        return new()
+        {
+            ResourceId = entity.Id,
+            ResourceType = ResourceTypeName<GmrEntity>(),
+            Operation = operation,
+            Etag = entity.ETag,
+            Resource = entity.Gmr,
+            ChangeSet = [],
             SubResourceType = null,
         };
     }

@@ -1,4 +1,9 @@
+using Defra.TradeImportsDataApi.Api.Client;
+using Defra.TradeImportsDataApi.Data.Entities;
+using Defra.TradeImportsDataApi.Domain.CustomsDeclaration;
+using Defra.TradeImportsDataApi.Domain.Events;
 using Defra.TradeImportsDataApi.Domain.Gvms;
+using Defra.TradeImportsDataApi.Testing;
 using FluentAssertions;
 
 namespace Defra.TradeImportsDataApi.Api.IntegrationTests.Endpoints;
@@ -47,6 +52,63 @@ public class GmrTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task WhenCreatedThenUpdated_ItShouldHaveStoredTwoEvents_AndNotPublishedThem()
+    {
+        var client = CreateDataApiClient();
+        var httpClient = CreateHttpClient();
+        var gmrId = Guid.NewGuid().ToString("N");
+        var mrn = CreateMrn();
+
+        await CreateGmr(client, gmrId, mrn, "OPEN");
+        var gmr = await client.GetGmr(gmrId, CancellationToken.None);
+        gmr.Should().NotBeNull();
+        await CreateGmr(client, gmrId, mrn, "COMPLETED", gmr!.ETag);
+
+        var resourceEvents = await httpClient.GetFromJsonAsyncSafe<ResourceEventEntity[]>(
+            Testing.Endpoints.ResourceEvents.GetAll(mrn)
+        );
+        var gmrEvents = resourceEvents.Where(x => x.ResourceType == "Gmr").ToArray();
+
+        gmrEvents.Should().HaveCount(2);
+        gmrEvents
+            .Select(x => x.Operation)
+            .Should()
+            .BeEquivalentTo(ResourceEventOperations.Created, ResourceEventOperations.Updated);
+        gmrEvents
+            .Should()
+            .OnlyContain(x => x.ResourceId == gmrId && x.Published == null && x.Tags.Contains(mrn.ToLowerInvariant()));
+
+        var unpublishedEvents = await httpClient.GetFromJsonAsyncSafe<ResourceEventEntity[]>(
+            Testing.Endpoints.ResourceEvents.Unpublished(mrn)
+        );
+        unpublishedEvents.Where(x => x.ResourceType == "Gmr").Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task WhenLinkedByChed_ResourceEvents_ShouldIncludeGmrEvent()
+    {
+        var client = CreateDataApiClient();
+        var httpClient = CreateHttpClient();
+        var gmrId = Guid.NewGuid().ToString("N");
+        var mrn = CreateMrn();
+        var (chedRef, chedId) = ImportPreNotificationIdGenerator.GenerateReturnId();
+
+        await CreateCustomsDeclaration(client, mrn, chedRef);
+        await CreateGmr(client, gmrId, mrn, "OPEN");
+
+        var resourceEvents = await httpClient.GetFromJsonAsyncSafe<ResourceEventEntity[]>(
+            Testing.Endpoints.ResourceEvents.GetAll(chedRef)
+        );
+        var gmrEvents = resourceEvents.Where(x => x.ResourceType == "Gmr").ToArray();
+
+        gmrEvents.Should().ContainSingle();
+        gmrEvents[0].ResourceId.Should().Be(gmrId);
+        gmrEvents[0].Operation.Should().Be(ResourceEventOperations.Created);
+        gmrEvents[0].Published.Should().BeNull();
+        gmrEvents[0].Tags.Should().Contain([mrn.ToLowerInvariant(), chedId]);
+    }
+
+    [Fact]
     public async Task WhenLocalDateTime_ShouldBePreserved()
     {
         var client = CreateDataApiClient();
@@ -69,5 +131,57 @@ public class GmrTests : IntegrationTestBase
         result.Should().NotBeNull();
         result.Gmr.PlannedCrossing?.DepartsAt.Should().Be(dateTime);
         result.Gmr.PlannedCrossing?.DepartsAt!.Value.Kind.Should().Be(dateTime.Kind);
+    }
+
+    private static string CreateMrn() => $"26GB{Guid.NewGuid().ToString("N")[..14]}".ToUpperInvariant();
+
+    private static async Task CreateGmr(
+        TradeImportsDataApiClient client,
+        string gmrId,
+        string mrn,
+        string state,
+        string? etag = null
+    )
+    {
+        await client.PutGmr(
+            gmrId,
+            new Gmr
+            {
+                Id = gmrId,
+                State = state,
+                Declarations = new Declarations { Customs = [new Customs { Id = mrn }] },
+            },
+            etag,
+            CancellationToken.None
+        );
+    }
+
+    private static async Task CreateCustomsDeclaration(TradeImportsDataApiClient client, string mrn, string chedRef)
+    {
+        await client.PutCustomsDeclaration(
+            mrn,
+            new CustomsDeclaration
+            {
+                ClearanceRequest = new ClearanceRequest
+                {
+                    Commodities =
+                    [
+                        new Commodity
+                        {
+                            Documents =
+                            [
+                                new ImportDocument
+                                {
+                                    DocumentReference = new ImportDocumentReference(chedRef),
+                                    DocumentCode = "C640",
+                                },
+                            ],
+                        },
+                    ],
+                },
+            },
+            null,
+            CancellationToken.None
+        );
     }
 }
