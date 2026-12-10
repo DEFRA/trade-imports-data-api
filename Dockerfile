@@ -78,6 +78,9 @@ WORKDIR /app
 
 COPY --from=publish /app/publish .
 
+# Base image sets HTTP_PORTS=8080; clear it so Kestrel does not warn when URLS overrides it
+ENV HTTP_PORTS=
+
 EXPOSE 8085
 USER app
 ENTRYPOINT ["dotnet", "Defra.TradeImportsDataApi.Api.dll"]
