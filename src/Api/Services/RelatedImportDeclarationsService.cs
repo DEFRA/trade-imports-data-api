@@ -427,7 +427,7 @@ public class RelatedImportDeclarationsService(
             customsDeclarations.AddRange(
                 await customsDeclarationRepository.GetAll(
                     x =>
-                        x.ImportPreNotificationIdentifiers.Any(y => identifiers.Contains(y))
+                        x.ImportPreNotificationIdentifiers.Any(y => fullCheds.Contains(y))
                         && !customsDeclarationIds.Contains(x.Id),
                     cancellationToken
                 )
@@ -451,14 +451,26 @@ public class RelatedImportDeclarationsService(
                 cheds.Exists(ched => ched.Id == x.ImportPreNotification.ReferenceNumber)
             );
 
-            customsDeclarations.AddRange(
-                await customsDeclarationRepository.GetAll(
-                    x =>
-                        x.ImportPreNotificationIdentifiers.Any(y => identifiers.Contains(y))
-                        && !customsDeclarationIds.Contains(x.Id),
-                    cancellationToken
-                )
-            );
+            // Only link declarations via short identifiers that resolved to a real IPAFFS notification.
+            // A short identifier on its own is ambiguous for TRACES CHEDs, where the number is only unique
+            // together with the CHED type and country.
+            var loadedShortCheds = importPreNotifications
+                .Select(x => x.CustomsDeclarationIdentifier)
+                .Where(x => !string.IsNullOrEmpty(x))
+                .Distinct()
+                .ToList();
+
+            if (loadedShortCheds.Count != 0)
+            {
+                customsDeclarations.AddRange(
+                    await customsDeclarationRepository.GetAll(
+                        x =>
+                            x.ImportPreNotificationIdentifiers.Any(y => loadedShortCheds.Contains(y))
+                            && !customsDeclarationIds.Contains(x.Id),
+                        cancellationToken
+                    )
+                );
+            }
         }
 
         var response = new ValueTuple<
