@@ -34,7 +34,7 @@ public class MetricsMiddleware(RequestMetrics requestMetrics, ILogger<MetricsMid
 
                 if (totalMilliseconds > 750)
                 {
-                    logger.LogWarning(
+                    logger.LogInformation(
                         "Slow request - {Method} : {Path} : {StatusCode} : {TotalMilliseconds}",
                         context.Request.Method,
                         context.Request.Path,
