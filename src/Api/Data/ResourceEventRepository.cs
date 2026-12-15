@@ -60,16 +60,18 @@ public class ResourceEventRepository(IDbContext dbContext, IOptions<ResourceEven
     /// </summary>
     public async Task<List<ResourceEventEntity>> GetAll(string resourceId, CancellationToken cancellationToken)
     {
-        var relatedIds = await dbContext
+        var reservationIds = await dbContext
             .ChedReservations.Where(x => x.Reservation.Mrn == resourceId)
             .Select(x => x.Id)
             .ToListWithFallbackAsync(cancellationToken);
-
-        var resourceIds = relatedIds.Append(resourceId).Distinct().ToArray();
+        var resourceIds = reservationIds.Append(resourceId).Distinct().ToArray();
+        var tag = resourceId.ToLowerInvariant();
         var compositePrefix = $"{resourceId}_";
 
         return await dbContext
-            .ResourceEvents.Where(x => resourceIds.Contains(x.ResourceId) || x.ResourceId.StartsWith(compositePrefix))
+            .ResourceEvents.Where(x =>
+                resourceIds.Contains(x.ResourceId) || x.ResourceId.StartsWith(compositePrefix) || x.Tags.Contains(tag)
+            )
             .ToListWithFallbackAsync(cancellationToken);
     }
 }
