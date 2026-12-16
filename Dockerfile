@@ -6,11 +6,15 @@ EXPOSE 443
 
 # Add curl to template.
 # CDP PLATFORM HEALTHCHECK REQUIREMENT
+# Remove Pebble (unused service manager in the Ubuntu base image) whose embedded
+# Go stdlib is flagged as vulnerable. Not managed by dpkg, so apt can't patch it.
 RUN apt update && \
     apt upgrade -y && \
     apt install curl -y && \
     apt-get clean && \
-    rm -rf /var/lib/apt/lists/*
+    rm -rf /var/lib/apt/lists/* && \
+    rm -f /usr/bin/pebble && \
+    rm -rf /var/lib/pebble
 
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 
