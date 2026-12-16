@@ -7,6 +7,7 @@ using Defra.TradeImportsDataApi.Domain.CustomsDeclaration;
 using Defra.TradeImportsDataApi.Domain.Gvms;
 using Defra.TradeImportsDataApi.Domain.Ipaffs;
 using Defra.TradeImportsDataApi.Domain.Iuu;
+using Defra.TradeImportsDataApi.Domain.Traces;
 using FluentAssertions;
 using Trade.Gateway.Api.Contract.Certificate;
 
@@ -1139,6 +1140,102 @@ public class RelatedImportDeclarationsServiceTests
         response.ImportPreNotifications.Length.Should().Be(0);
         response.Gmrs.Length.Should().Be(0);
         response.IuuNotifications.Length.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task GivenSearchByMrn_WhenTracesChedsShareNumberButDifferInType_ThenUnrelatedChedShouldNotBeReturned()
+    {
+        // TRACES CHED references are unique by type + country + year + number, so these are two
+        // completely unrelated notifications that happen to share the number 0000235.
+        const string chedPp = "CHEDPP.XI.2026.0000235";
+        const string chedA = "CHEDA.XI.2026.0000235";
+        const string searchedMrn = "26GB1KYFB2SKK69NX7";
+        const string unrelatedMrn = "24GBBGBKCDMS763101";
+
+        var memoryDbContext = new MemoryDbContext();
+
+        // OnSave() populates ImportPreNotificationIdentifiers the same way production does:
+        //   searchedMrn  -> ["0000235", "CHEDPP.XI.2026.0000235"]
+        //   unrelatedMrn -> ["0000235", "CHEDA.XI.2026.0000235"]
+        // Note the shared short identifier "0000235".
+        var searched = CreateCustomsDeclarationFromDocument(searchedMrn, "C085", chedPp);
+        var unrelated = CreateCustomsDeclarationFromDocument(unrelatedMrn, "C640", chedA);
+
+        memoryDbContext.CustomsDeclarations.AddTestData(searched);
+        memoryDbContext.CustomsDeclarations.AddTestData(unrelated);
+
+        memoryDbContext.TracesCheds.AddTestData(CreateTracesChed(chedPp));
+        memoryDbContext.TracesCheds.AddTestData(CreateTracesChed(chedA));
+
+        memoryDbContext.ChedReservations.AddTestData(
+            new ChedReservationEntity
+            {
+                Id = $"{chedA}_{unrelatedMrn}",
+                Reservation = new Reservation
+                {
+                    ChedId = chedA,
+                    Mrn = unrelatedMrn,
+                    Status = ReservationStatus.Consumed,
+                    Timestamp = new DateTime(2026, 11, 30, 15, 3, 17, DateTimeKind.Utc),
+                    Commodities = [],
+                },
+                Created = new DateTime(2026, 11, 30, 15, 2, 2, DateTimeKind.Utc),
+                Updated = new DateTime(2026, 11, 30, 15, 3, 18, DateTimeKind.Utc),
+                ETag = "etag",
+            }
+        );
+
+        var subject = CreateSubject(memoryDbContext);
+
+        var response = await subject.Search(
+            new RelatedImportDeclarationsRequest { Mrn = searchedMrn },
+            CancellationToken.None
+        );
+
+        // Sanity check of the precondition that causes the bug
+        searched.ImportPreNotificationIdentifiers.Should().BeEquivalentTo("0000235", chedPp);
+        unrelated.ImportPreNotificationIdentifiers.Should().BeEquivalentTo("0000235", chedA);
+
+        response.CustomsDeclarations.Select(x => x.Id).Should().BeEquivalentTo(searchedMrn);
+        response.Cheds.Select(x => x.Id).Should().BeEquivalentTo(chedPp);
+        response.Reservations.Should().BeEmpty();
+    }
+
+    private static CustomsDeclarationEntity CreateCustomsDeclarationFromDocument(
+        string mrn,
+        string documentCode,
+        string documentReference
+    )
+    {
+        var entity = new CustomsDeclarationEntity
+        {
+            Id = mrn,
+            ClearanceRequest = new ClearanceRequest
+            {
+                DeclarationUcr = $"ducr-{mrn}",
+                Commodities =
+                [
+                    new Commodity
+                    {
+                        Documents =
+                        [
+                            new ImportDocument
+                            {
+                                DocumentCode = documentCode,
+                                DocumentReference = new ImportDocumentReference(documentReference),
+                            },
+                        ],
+                    },
+                ],
+            },
+            Created = new DateTime(2026, 12, 7, 14, 54, 0, DateTimeKind.Utc),
+            Updated = new DateTime(2026, 12, 7, 14, 54, 0, DateTimeKind.Utc),
+            ETag = "etag",
+        };
+
+        entity.OnSave();
+
+        return entity;
     }
 
     private const string IuuReference1 = "IUU.FR.2026.0000001";
