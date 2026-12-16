@@ -76,7 +76,7 @@ public class MongoDbContext : IDbContext
         catch (MongoCommandException mongoCommandException) when (mongoCommandException.Code == 112)
         {
             const string message = "Mongo write conflict - consumer will retry";
-            _logger.LogWarning(mongoCommandException, message);
+            _logger.LogInformation(mongoCommandException, message);
 
             // WriteConflict error: this operation conflicted with another operation. Please retry your operation or multi-document transaction
             // - retries are built into consumers of the data API

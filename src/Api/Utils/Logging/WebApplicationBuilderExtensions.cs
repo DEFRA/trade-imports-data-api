@@ -62,7 +62,9 @@ public static class WebApplicationBuilderExtensions
                 && x.Properties.TryGetValue("RequestPath", out var path)
                 && path.ToString().Contains("/health")
                 && !x.MessageTemplate.Text.StartsWith("Request finished")
-            );
+            )
+            // Platform sets URLS while the base image sets HTTP_PORTS, which is expected
+            .Filter.ByExcluding(x => x.MessageTemplate.Text.StartsWith("Overriding HTTP_PORTS"));
 
         if (traceIdHeader != null)
         {
