@@ -6453,6 +6453,11 @@
             "type": "string",
             "nullable": true
           },
+          "documentId": {
+            "type": "string",
+            "description": "Source system's identifier for the attached file (TRACES `uri:documentid:{documentId}`). Absent for attachments that are plain links.",
+            "nullable": true
+          },
           "filename": {
             "type": "string",
             "description": "Original filename for the attachment, where the by-reference pattern carries metadata alongside the URI.",
@@ -7339,12 +7344,11 @@
             "nullable": true
           },
           "attachmentBinaryObject": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Trade.Gateway.Api.Contract.Certificate.AttachmentBinaryObject"
-              }
-            ],
-            "description": "Attachment for the referenced document, carried by reference: a link to the stored file (`uri`) with `filename` and `mimeCode` alongside. File content is never embedded.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Trade.Gateway.Api.Contract.Certificate.AttachmentBinaryObject"
+            },
+            "description": "Attachments for the referenced document, each carried by reference: a link to the stored file (`uri`) with `filename` and `mimeCode` alongside. File content is never embedded. A TRACES referenced document can carry more than one attachment.",
             "nullable": true
           },
           "information": {
@@ -7578,6 +7582,14 @@
               "$ref": "#/components/schemas/Trade.Gateway.Api.Contract.Certificate.IncludedNote"
             },
             "description": "Per-line annotation notes. Each entry carries a coded subject and one or more content values; consumers narrow the permitted subject codes in their profile.",
+            "nullable": true
+          },
+          "referenceDocument": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Trade.Gateway.Api.Contract.Certificate.ReferencedDocument"
+            },
+            "description": "Documents referenced by this line, such as laboratory reports, with their attachments (TRACES line-level `ReferenceSPSReferencedDocument`).",
             "nullable": true
           }
         },
