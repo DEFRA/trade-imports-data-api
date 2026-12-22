@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using Defra.TradeImportsDataApi.Api.Metrics;
 using FluentAssertions;
@@ -40,7 +41,10 @@ public class RequestMetricsTests
         receivedMeasurements[0].ContainsTags(MetricsConstants.RequestTags.StatusCode).Should().BeTrue();
         receivedMeasurements[0].Tags[MetricsConstants.RequestTags.StatusCode].Should().Be(200);
         receivedMeasurements[0].ContainsTags(MetricsConstants.RequestTags.Service).Should().BeTrue();
-        receivedMeasurements[0].Tags[MetricsConstants.RequestTags.Service].Should().Be("dotnet");
+        receivedMeasurements[0]
+            .Tags[MetricsConstants.RequestTags.Service]
+            .Should()
+            .Be(Process.GetCurrentProcess().ProcessName);
     }
 
     [Fact]

@@ -31,6 +31,8 @@
     <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.10" />
     <!-- Pin transitive dependency to patched version (GHSA-6527-9fp8-r4x6) -->
     <PackageReference Include="Microsoft.AspNetCore.WebUtilities" Version="2.3.14" />
+    <!-- Pin transitive dependency to patched version (GHSA-r5w3-c3gf-w53h) -->
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>
