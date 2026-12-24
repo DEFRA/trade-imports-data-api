@@ -43,5 +43,8 @@ public class ResourceEventEntity : IDataEntity
     [JsonPropertyName("expiresAt")]
     public DateTime? ExpiresAt { get; set; }
 
+    [JsonPropertyName("tags")]
+    public List<string> Tags { get; set; } = [];
+
     public void OnSave() { }
 }

@@ -10,7 +10,8 @@
     operation: operation,
     message: message,
     published: null,
-    expiresAt: null
+    expiresAt: null,
+    tags: []
   },
   {
     id: id2,
@@ -23,6 +24,7 @@
     operation: operation2,
     message: message2,
     published: null,
-    expiresAt: null
+    expiresAt: null,
+    tags: []
   }
 ]

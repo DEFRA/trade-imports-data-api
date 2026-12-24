@@ -94,6 +94,38 @@ public class ChedReservationsTests(ITestOutputHelper testOutputHelper) : SqsTest
     }
 
     [Fact]
+    public async Task WhenReservationExists_ResourceEventsByChedAndMrn_ShouldIncludeReservationEvents()
+    {
+        var chedRef = ImportPreNotificationIdGenerator.Generate();
+        var mrn = Guid.NewGuid().ToString("N");
+        var client = CreateDataApiClient();
+        var httpClient = CreateHttpClient();
+
+        await client.PutChedReservation(chedRef, mrn, CreateReservation(chedRef, mrn), null, CancellationToken.None);
+
+        var byChed = await httpClient.GetFromJsonAsyncSafe<object[]>(Testing.Endpoints.ResourceEvents.GetAll(chedRef));
+        byChed.Length.Should().Be(1);
+
+        var byMrn = await httpClient.GetFromJsonAsyncSafe<object[]>(Testing.Endpoints.ResourceEvents.GetAll(mrn));
+        byMrn.Length.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task WhenReservationDeleted_ResourceEventsByChed_ShouldIncludeDeletedReservationEvents()
+    {
+        var chedRef = ImportPreNotificationIdGenerator.Generate();
+        var mrn = Guid.NewGuid().ToString("N");
+        var client = CreateDataApiClient();
+        var httpClient = CreateHttpClient();
+
+        await client.PutChedReservation(chedRef, mrn, CreateReservation(chedRef, mrn), null, CancellationToken.None);
+        await client.DeleteChedReservation(chedRef, mrn, CancellationToken.None);
+
+        var byChed = await httpClient.GetFromJsonAsyncSafe<object[]>(Testing.Endpoints.ResourceEvents.GetAll(chedRef));
+        byChed.Length.Should().Be(2);
+    }
+
+    [Fact]
     public async Task WhenExists_ShouldDelete()
     {
         var client = CreateDataApiClient();

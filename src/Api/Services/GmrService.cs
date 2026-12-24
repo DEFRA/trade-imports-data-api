@@ -1,6 +1,7 @@
 using Defra.TradeImportsDataApi.Api.Data;
 using Defra.TradeImportsDataApi.Data;
 using Defra.TradeImportsDataApi.Data.Entities;
+using Defra.TradeImportsDataApi.Domain.Events;
 
 namespace Defra.TradeImportsDataApi.Api.Services;
 
@@ -8,7 +9,8 @@ public class GmrService(
     IDbContext dbContext,
     IGmrRepository gmrRepository,
     IImportPreNotificationRepository importPreNotificationRepository,
-    ICustomsDeclarationRepository customsDeclarationRepository
+    ICustomsDeclarationRepository customsDeclarationRepository,
+    IResourceEventRepository resourceEventRepository
 ) : IGmrService
 {
     public Task<GmrEntity?> GetGmr(string id, CancellationToken cancellationToken) =>
@@ -30,7 +32,7 @@ public class GmrService(
         if (customsDeclarationIds.Count == 0)
             return [];
 
-        return await gmrRepository.GetAll(customsDeclarationIds.ToArray(), cancellationToken);
+        return await gmrRepository.GetAll([.. customsDeclarationIds], cancellationToken);
     }
 
     public async Task<GmrEntity> Insert(GmrEntity entity, CancellationToken cancellationToken)
@@ -39,7 +41,8 @@ public class GmrService(
 
         var inserted = gmrRepository.Insert(entity);
 
-        await TrackImportPreNotificationUpdate(inserted, cancellationToken);
+        var importPreNotificationIdentifiers = await TrackImportPreNotificationUpdate(inserted, cancellationToken);
+        InsertResourceEvent(inserted, importPreNotificationIdentifiers, ResourceEventOperations.Created);
 
         await dbContext.SaveChanges(cancellationToken);
 
@@ -54,7 +57,8 @@ public class GmrService(
 
         var (_, updated) = await gmrRepository.Update(entity, etag, cancellationToken);
 
-        await TrackImportPreNotificationUpdate(updated, cancellationToken);
+        var importPreNotificationIdentifiers = await TrackImportPreNotificationUpdate(updated, cancellationToken);
+        InsertResourceEvent(updated, importPreNotificationIdentifiers, ResourceEventOperations.Updated);
 
         await dbContext.SaveChanges(cancellationToken);
 
@@ -63,20 +67,34 @@ public class GmrService(
         return updated;
     }
 
-    private async Task TrackImportPreNotificationUpdate(GmrEntity entity, CancellationToken cancellationToken)
+    private void InsertResourceEvent(GmrEntity entity, string[] importPreNotificationIdentifiers, string operation)
+    {
+        var resourceEvent = resourceEventRepository.Insert(entity.ToResourceEvent(operation));
+        resourceEvent.Tags =
+        [
+            .. entity
+                .CustomsDeclarationIdentifiers.Concat(importPreNotificationIdentifiers)
+                .Select(x => x.ToLowerInvariant())
+                .Distinct(),
+        ];
+    }
+
+    private async Task<string[]> TrackImportPreNotificationUpdate(GmrEntity entity, CancellationToken cancellationToken)
     {
         if (entity.CustomsDeclarationIdentifiers.Count <= 0)
-            return;
+            return [];
 
         var identifiers = await customsDeclarationRepository.GetAllImportPreNotificationIdentifiers(
-            entity.CustomsDeclarationIdentifiers.ToArray(),
+            [.. entity.CustomsDeclarationIdentifiers],
             cancellationToken
         );
 
         await importPreNotificationRepository.TrackImportPreNotificationUpdate(
             entity,
-            identifiers.ToArray(),
+            [.. identifiers],
             cancellationToken
         );
+
+        return [.. identifiers];
     }
 }
