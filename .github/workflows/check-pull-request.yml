@@ -14,93 +14,22 @@ on:
 jobs:
   pr-validator:
     name: Run Pull Request Checks
-    runs-on: ubuntu-latest
-    permissions:
-      pull-requests: write
-      id-token: write      
-      packages: write
-      contents: read
-    env:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-    steps:
-      - name: Check out code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
-      - name: Setup dotnet
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 #v6.1.0
-        with:
-          dotnet-version: |
-            10.0
-      - name: Update NuGet.config
-        run: |
-          dotnet nuget remove source defra
-          dotnet nuget add source --username USERNAME --password ${{ env.GITHUB_TOKEN }} --store-password-in-clear-text --name defra "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" --configfile NuGet.config
-      - name: Run unit tests
-        run: |
-          dotnet test --filter "Category!=IntegrationTest"
-      - name: Run integration tests
-        run: |
-          docker compose up -d
-          dotnet test --filter "Category=IntegrationTest"
-      - name: Docker Compose Logs
-        if: always()
-        run: |
-          docker compose logs
-      - name: Check Dockerfile Builds
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
-        with:
-          context: .
-          file: ./Dockerfile
-          push: false
-          tags: trade-imports-data-api:latest
-      - name: Check with Trivy
-        run: |
-          docker run -v /var/run/docker.sock:/var/run/docker.sock \
-            aquasec/trivy:0.74.0 image \
-            --ignore-unfixed \
-            --exit-code 1 \
-            trade-imports-data-api:latest
-      - name: Pack NuGets
-        if: github.actor != 'dependabot[bot]'
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number || '' }}
-          BUILD_NUMBER: ${{ github.run_number }}
-        run: |
-          echo "Building a pre-release package for PR #$PR_NUMBER"
-          dotnet pack --no-restore --configuration Release -o ./nupkg \
-            /p:VersionSuffix="pr-$PR_NUMBER.$BUILD_NUMBER"
-      - name: Publish NuGets
-        if: github.actor != 'dependabot[bot]'
-        run: |
-          dotnet nuget push ./nupkg/*.nupkg \
-            --source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" \
-            --api-key ${{ env.GITHUB_TOKEN }} \
-            --skip-duplicate
-      - name: Generate OpenAPI specification
-        run: make generate-openapi-spec
-      - name: Save OpenApi specification
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: openapi.json
-          path: openapi.json
+    uses: DEFRA/trade-imports-common/.github/workflows/trade-imports-check-pull-request.yml@cdms-1858-common-workflows #Update to main once Common PR merged
+    with:
+      app-name: 'trade-imports-data-api'
+      publish-nuget-packages: true
+      generate-openapi-spec: true
+    secrets: inherit
   version-check:
     name: Check Package Versions
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Check out code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
-      - name: Check packable versions were bumped
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: ./.github/scripts/check-package-versions.sh
+    uses: DEFRA/trade-imports-common/.github/workflows/trade-imports-version-check.yml@cdms-1858-common-workflows #Update to main once Common PR merged
+    secrets: inherit
   sonarcloud-scan:
-    name: CDP SonarCloud Scan
-    permissions:
-      pull-requests: write
-      id-token: write      
-      packages: read
-      contents: read
-    uses: ./.github/workflows/sonarcloud.yml
+    name: SonarCloud Scan
+    uses: DEFRA/trade-imports-common/.github/workflows/trade-imports-sonarcloud.yml@cdms-1858-common-workflows #Update to main once Common PR merged
+    with:
+      sonar-project-key: DEFRA_trade-imports-data-api
+      test-projects: Api.Client.Tests Api.Tests Data.Tests
+      use-defra-nuget: true
     needs: pr-validator
     secrets: inherit
