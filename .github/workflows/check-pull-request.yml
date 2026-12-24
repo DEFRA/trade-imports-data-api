@@ -14,7 +14,7 @@ on:
 jobs:
   pr-validator:
     name: Run Pull Request Checks
-    uses: DEFRA/trade-imports-common/.github/workflows/trade-imports-check-pull-request.yml@19b59ee517fc1f0d5ab5f2e6422cc22282c2cb16
+    uses: DEFRA/trade-imports-common/.github/workflows/trade-imports-check-pull-request.yml@041369f6993b7cccb5965b5f306fdac9f394a5a0
     with:
       app-name: 'trade-imports-data-api'
       publish-nuget-packages: true
@@ -22,10 +22,14 @@ jobs:
     secrets: inherit
   version-check:
     name: Check Package Versions
-    uses: DEFRA/trade-imports-common/.github/workflows/trade-imports-version-check.yml@19b59ee517fc1f0d5ab5f2e6422cc22282c2cb16
+    uses: DEFRA/trade-imports-common/.github/workflows/trade-imports-version-check.yml@041369f6993b7cccb5965b5f306fdac9f394a5a0
     secrets: inherit
   sonarcloud-scan:
     name: SonarCloud Scan
-    uses: DEFRA/trade-imports-common/.github/workflows/trade-imports-sonarcloud.yml@19b59ee517fc1f0d5ab5f2e6422cc22282c2cb16
+    uses: DEFRA/trade-imports-common/.github/workflows/trade-imports-sonarcloud.yml@041369f6993b7cccb5965b5f306fdac9f394a5a0
+    with:
+      sonar-project-key: DEFRA_trade-imports-data-api
+      test-projects: Api.Client.Tests Api.Tests Data.Tests
+      use-defra-nuget: true
     needs: pr-validator
     secrets: inherit
