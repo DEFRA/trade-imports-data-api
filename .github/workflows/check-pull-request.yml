@@ -14,6 +14,11 @@ on:
 jobs:
   pr-validator:
     name: Run Pull Request Checks
+    permissions:
+      pull-requests: write
+      id-token: write
+      packages: write
+      contents: read
     uses: DEFRA/trade-imports-common/.github/workflows/trade-imports-check-pull-request.yml@cdms-1858-common-workflows #Update to main once Common PR merged
     with:
       app-name: 'trade-imports-data-api'
@@ -22,10 +27,17 @@ jobs:
     secrets: inherit
   version-check:
     name: Check Package Versions
+    permissions:
+      contents: read
     uses: DEFRA/trade-imports-common/.github/workflows/trade-imports-version-check.yml@cdms-1858-common-workflows #Update to main once Common PR merged
     secrets: inherit
   sonarcloud-scan:
     name: SonarCloud Scan
+    permissions:
+      pull-requests: write
+      id-token: write
+      packages: read
+      contents: read
     uses: DEFRA/trade-imports-common/.github/workflows/trade-imports-sonarcloud.yml@cdms-1858-common-workflows #Update to main once Common PR merged
     with:
       sonar-project-key: DEFRA_trade-imports-data-api

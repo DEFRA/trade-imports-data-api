@@ -15,12 +15,22 @@ env:
 jobs:
   build:
     name: CDP-build-workflow
+    permissions:
+      id-token: write
+      contents: write
+      pull-requests: write
+      packages: write
     uses: DEFRA/trade-imports-common/.github/workflows/trade-imports-publish.yml@cdms-1858-common-workflows #Update to main once Common PR merged
     with:
       publish-openapi-spec: true
     secrets: inherit
   sonarcloud-scan:
     name: CDP SonarCloud Scan
+    permissions:
+      pull-requests: write
+      id-token: write
+      packages: read
+      contents: read
     uses: DEFRA/trade-imports-common/.github/workflows/trade-imports-sonarcloud.yml@cdms-1858-common-workflows #Update to main once Common PR merged
     with:
       sonar-project-key: DEFRA_trade-imports-data-api
