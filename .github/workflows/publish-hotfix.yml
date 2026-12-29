@@ -16,22 +16,5 @@ jobs:
   build:
     if: github.run_number != 1
     name: CDP-build-hotfix-workflow
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
-        with:
-          fetch-depth: 0 # Depth 0 required for branch-based versioning
-      - name: Publish Hot Fix
-        uses: DEFRA/cdp-build-action/build-hotfix@54ced5c5344c8b9620561a1628fe8f3d858e9871
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-    ## SonarCloud
-    ## Uncomment to unable SonarCloud scan
-    ## Requires project to be set up in SonarCloud
-    ## and the SonarCloud token to be set in the repository secrets
-#   sonarcloud-scan:
-#     name: CDP SonarCloud Scan
-#     uses: ./.github/workflows/sonarcloud.yml
-#     needs: build
-#     secrets: inherit
+    uses: DEFRA/trade-imports-common/.github/workflows/trade-imports-publish-hotfix.yml@cdms-1858-common-workflows #Update to main once Common PR merged
+    secrets: inherit
